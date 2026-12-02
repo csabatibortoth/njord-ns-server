@@ -4,6 +4,7 @@ name: Tests
 on:
   push:
     branches: [develop, master, 'release/**']
+    tags: ['*']
   workflow_dispatch:
 concurrency:
   group: ci-${{ github.ref }}
