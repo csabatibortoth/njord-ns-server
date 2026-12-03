@@ -1,4 +1,4 @@
-# Gitea Actions version of .github/workflows/tests.yml (the .github files stay: they run on GitHub after the sync). Tests only.
+# Gitea Actions version of .github/workflows/tests.yml (the GitHub test workflow was removed, AES-77: tests run here only). Tests only.
 # No third-party actions. Image local/ci-node22-chromium:1: Node 22 with git, built on the Docker runner.
 name: Tests
 on:
