@@ -1,4 +1,4 @@
-# Unreleased
+# Njord NS Server 2.5.0
 
 ## New features
 
@@ -13,6 +13,10 @@
   forward (RFC 1982) and none past the current serial; otherwise it is refused.
 - `named.tsig.signRequest()` and `named.tsig.responseVerifier()`: the client side
   of TSIG.
+
+## Upgrading
+
+- Nothing changes for code that does not call the new functions.
 
 # Njord NS Server 2.4.0
 
