@@ -153,7 +153,7 @@ server.on('query', (query) => {
 server.listen(15302, '127.0.0.1', async () => {
   const resolver = new Resolver({ tries: 1 });
   resolver.setServers(['127.0.0.1:15302']);
-  console.log(await resolver.resolveMx('example.com'));  // [ { exchange: 'mail.example.com', priority: 10, … } ]
+  console.log(await resolver.resolveMx('example.com'));  // [ { exchange: 'mail.example.com', priority: 10… } ]
   await resolver.resolve4('nowhere.example.com').catch((err) => console.log(err.code));  // ENOTFOUND
   await resolver.resolve4('example.com').catch((err) => console.log(err.code));          // ENODATA
   server.close();
