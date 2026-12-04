@@ -1,4 +1,4 @@
-# Unreleased
+# Njord NS Server 2.6.0
 
 ## New features
 
@@ -9,6 +9,10 @@
   SVCB rules with `problem()`); `named.transfer()` reads them back with the
   same properties. Checked against BIND 9.18: its zone with all of them read by
   AXFR, and served again by njord: `dig` prints the same answers for both.
+  The SVCB/HTTPS parameters are named only by their own names (not
+  `constructor` or `toString`), and a parameter that is malformed on the wire
+  (a `no-default-alpn` with a value, an empty `alpn`, a bad `mandatory` list) is
+  refused, not made to fit (Gordon's review of AES-33).
 - `rdata.toText(type, data)`: the zone file text of the new types, the same as
   BIND 9.18 prints for each record of the test zone (an alpn with an escaped
   comma included).
