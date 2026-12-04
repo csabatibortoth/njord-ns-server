@@ -22,7 +22,7 @@ jobs:
         run: |
           git init -q .
           git -c credential.helper='!f() { echo username=ci; echo "password=$GIT_TOKEN"; }; f' \
-            fetch -q --tags https://git.toth.casa/tothcsaba/njord-ns-server.git "$GITHUB_SHA"
+            fetch -q --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
           git rev-parse HEAD
       - name: Tool versions
