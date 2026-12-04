@@ -241,7 +241,7 @@ The limits (RFC 7766 6.2), all options of `createServer`; `0` switches one off:
 | `tcpMessageTimeout` | `5000` | Milliseconds from the first byte of a message (its length) until the whole of it has arrived. More bytes do not move it, so a client that sends a byte now and then (slowloris) is closed |
 | `tcpLifetime` | `120000` | Milliseconds a connection may live. Then nothing more is read; the queries already read are answered, and the connection ends |
 | `tcpMaxQueries` | `1000` | Queries on one connection; then the same. Queries the client sent after the last one are not answered |
-| `tcpMaxBuffered` | `262144` | Bytes of answers waiting for a client that does not read them; past it the connection is closed |
+| `tcpMaxBuffered` | `262144` | Bytes of answers waiting for a client that does not read them; past it the connection is closed. Only the answers before count: one answer of any size, such as a zone transfer, is written whole |
 
 A message is at most 65535 bytes, the limit of its length field; one that is
 not a valid query closes the connection and emits `clientError`. A handler that
@@ -309,6 +309,42 @@ server.listenTcp(15303, '127.0.0.1', () => {
 
 `examples/axfr.js` is a complete server, and `dig @127.0.0.1 -p 9999
 example.com AXFR` asks it.
+
+### TSIG
+
+An address is easy to fake on a shared network; a shared key is not. With
+TSIG (RFC 8945) the secondary signs its request and the server signs every
+message of the answer with the same key (HMAC-SHA256, -384 or -512; no MD5 or
+SHA-1, no truncated MACs). `named.tsig` checks and signs:
+
+```js
+const keys = named.tsig.keys([
+  { name: 'transfer.example.com', algorithm: 'hmac-sha256', secret: process.env.TSIG_SECRET },  // base64, as tsig-keygen writes it
+]);
+
+server.on('query', (query) => {
+  const check = named.tsig.verify(query._raw.buf, keys);  // null when the request is not signed
+  if (query.type() === 'AXFR') {
+    if (!check) {
+      query.setError('erefuse');
+    } else if (!check.ok) {
+      // BADKEY or BADSIG: NOTAUTH with an unsigned TSIG; BADTIME: signed, with the time of the server
+      query.setError(check.error === 'FORMERR' ? 'eformat' : 'enotauth');
+      if (check.error === 'BADTIME') query.setSigner(named.tsig.signer(check));
+      else if (check.error !== 'FORMERR') query.setSigner(named.tsig.errorRecord(check));
+    } else {
+      // ... the records of the transfer, then:
+      query.setSigner(named.tsig.signer(check));
+    }
+  }
+  server.send(query);
+});
+```
+
+`query.setSigner()` takes any `{ sign(messages), reserve }`: the server keeps
+`reserve` bytes free in every message and passes the encoded messages to
+`sign`. `dig -y hmac-sha256:transfer.example.com:<secret> example.com AXFR`
+asks with a key; a BIND or Knot secondary does with a `key` statement.
 
 ## Recursor
 
