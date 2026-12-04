@@ -1,3 +1,31 @@
+# Njord NS Server 2.6.0
+
+## New features
+
+- **More record types** (todo 4.1): `CAARecord`, `TLSARecord`, `SSHFPRecord`,
+  `NAPTRRecord`, `SVCBRecord`, `HTTPSRecord` (RFC 9460, with every service
+  parameter), `DNAMERecord`, and `GenericRecord` for any other data type (RFC
+  3597: its data as hex). Each checks its data (`valid()`, `invalid()`, the
+  SVCB rules with `problem()`); `named.transfer()` reads them back with the
+  same properties. Checked against BIND 9.18: its zone with all of them read by
+  AXFR, and served again by njord: `dig` prints the same answers for both.
+  The SVCB/HTTPS parameters are named only by their own names (not
+  `constructor` or `toString`), and a parameter that is malformed on the wire
+  (a `no-default-alpn` with a value, an empty `alpn`, a bad `mandatory` list) is
+  refused, not made to fit (Gordon's review of AES-33).
+- `rdata.toText(type, data)`: the zone file text of the new types, the same as
+  BIND 9.18 prints for each record of the test zone (an alpn with an escaped
+  comma included).
+- `setError('eyxdomain')`: YXDOMAIN (6), for a DNAME substitution that would
+  make a name too long (RFC 6672 2.2).
+- **The recursor answers the new types too**: the resolver of node can not ask
+  for HTTPS, SVCB, CAA, TLSA and the rest, so the recursor asks the same
+  servers itself (UDP with EDNS, TCP when truncated; the id, question and
+  type of the answer checked) and gives the records with their own TTL.
+  Before, these questions were answered NOTIMP.
+- `query.type()` is `TYPE<n>` for a type without a name here, instead of
+  `undefined`; more names are known (LOC, DS, DNSKEY, RRSIG, NSEC, URI, ...).
+
 # Njord NS Server 2.5.0
 
 ## New features

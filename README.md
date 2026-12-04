@@ -108,7 +108,7 @@ to it and set its response code, then send it.
 | Member | |
 |---|---|
 | `name()` | The name asked for, without the trailing dot, as the client wrote it (`www.example.com`) |
-| `type()` | The type asked for: `'A'`, `'AAAA'`, `'MX'`, `'AXFR'`, … |
+| `type()` | The type asked for: `'A'`, `'AAAA'`, `'MX'`, `'HTTPS'`, `'AXFR'`, …; `'TYPE<n>'` for a type without a name here (RFC 3597) |
 | `operation()` | `'query'`, `'status'`, `'notify'` or `'update'` (throws for other opcodes) |
 | `transport()` | `'udp'` or `'tcp'` |
 | `adRequested()` | Whether the client asked for the AD bit: AD in its question or DO in its OPT record. Set `query._flags.ad = true` only for such a client, and only for data you validated |
@@ -117,7 +117,7 @@ to it and set its response code, then send it.
 | `answers()` | The answers added so far: `[{name, type, record, ttl}]` |
 | `addAuthority(name, record, [ttl])` | Adds a record to the authority section: the SOA record of the zone for a name that does not exist or has no data of the type (negative caching, RFC 2308), or NS records |
 | `authority()` | The authority records added so far, like `answers()` |
-| `setError(code)` | Sets the response code: `'enoerr'` (default), `'eformat'`, `'eserver'`, `'enoname'` (NXDOMAIN), `'enotimp'`, `'erefuse'`, or `'ebadvers'` (an extended code, only for a query with EDNS). A `dns_` prefix and upper case are accepted |
+| `setError(code)` | Sets the response code: `'enoerr'` (default), `'eformat'`, `'eserver'`, `'enoname'` (NXDOMAIN), `'enotimp'`, `'erefuse'`, `'eyxdomain'` (a DNAME substitution that is too long, RFC 6672), or `'ebadvers'` (an extended code, only for a query with EDNS). A `dns_` prefix and upper case are accepted |
 | `respond()` | The same as `server.send(query)`, by the server that received it |
 | `id` | The id of the message |
 | `_client` | `{family, address, port}` of the client (`udp4`, `udp6`, `tcp4` or `tcp6`) |
@@ -204,6 +204,23 @@ answer they are added to: Njord keeps no records.
 | `new named.SRVRecord(target, port, {priority = 0, weight = 10})` | A service |
 | `new named.TXTRecord(text)` | Text; longer than 255 bytes, it is split into strings of 255 when sent |
 | `new named.SOARecord(host, {admin, serial, refresh, retry, expire, ttl})` | The start of authority. `admin` defaults to `hostmaster.<host>`, the numbers to 0 and 10 |
+| `new named.CAARecord(value, {flags = 0, tag = 'issue'})` | Which certificate authorities may issue for the name (RFC 8659): `'letsencrypt.org'`; tag `issue`, `issuewild` or `iodef`; flags 128 is critical |
+| `new named.TLSARecord(certificate, {usage = 3, selector = 1, matchingType = 1})` | The certificate or key of a TLS service (RFC 6698), hex; on `_443._tcp.<host>` |
+| `new named.SSHFPRecord(fingerprint, {algorithm = 4, fingerprintType = 2})` | The fingerprint of an SSH host key (RFC 4255), hex |
+| `new named.NAPTRRecord(replacement, {order = 100, preference = 10, flags = '', service = '', regexp = ''})` | A rewrite rule (RFC 3403, SIP and ENUM); `replacement` is `'.'` when a regexp is given |
+| `new named.SVCBRecord(target, {priority = 1, params = {}})` | Where and how a service is reached (RFC 9460); `target` `'.'` is the owner itself; priority 0 is an alias, without params |
+| `new named.HTTPSRecord(target, {priority = 1, params = {}})` | SVCB for https, what browsers ask for: `params` like `{ alpn: ['h2', 'h3'], port: 8443, ipv4hint: ['192.0.2.1'] }` |
+| `new named.DNAMERecord(target)` | Every name under the owner is answered as under `target` (RFC 6672) |
+| `new named.GenericRecord(type, rdata)` | Any other data type (RFC 3597): its number (or `'TYPE<n>'`) and its data as hex, sent as they are; a type with a class of its own, OPT, TSIG and the meta types are refused |
+
+The parameters of SVCB and HTTPS are named as in zone files (`mandatory`, `alpn`,
+`no-default-alpn`, `port`, `ipv4hint`, `ech` in base64, `ipv6hint`, `dohpath`,
+`key<n>` in hex) and sent in the order of their keys. `query.type()` names a type
+without a name here `TYPE<n>`, and a generic record of it answers that question.
+
+`require('njord-ns-server/lib/rdata').toText(type, data)` gives the data of these
+types as the text of a zone file, as BIND prints it: `0 issue "letsencrypt.org"`,
+`1 . alpn="h2,h3" port=8443`, `\# 2 0102` for a generic record (RFC 3597).
 
 Names are written without the trailing dot. The TTL of an answer is the one
 given to `addAnswer`, not a property of the record.
@@ -220,6 +237,14 @@ console.log(new named.SRVRecord('sip.example.com', 5060).valid());  // true
 const srv = new named.SRVRecord('sip example', 70000);
 console.log(srv.valid(), srv.invalid());  // false [ 'target', 'port' ]
 console.log(new named.ARecord('192.0.2.300').invalid());  // [ 'target' ]
+
+const https = new named.HTTPSRecord('.', { params: { alpn: ['h2', 'h3'], port: 8443 } });
+console.log(https.valid());  // true
+const alias = new named.HTTPSRecord('cdn.example.net', { priority: 0, params: { alpn: ['h2'] } });
+console.log(alias.invalid(), alias.problem());  // [ 'params' ] an alias (priority 0) has no parameters
+console.log(new named.GenericRecord(65280, '0102')._type);  // TYPE65280
+// a SHA-256 hash is 64 hex digits
+console.log(new named.TLSARecord('abcd').invalid());  // [ 'certificate' ]
 ```
 
 ## TCP
@@ -389,7 +414,7 @@ the ones of the system, unless you name them. It uses the resolver of Node.js
 |---|---|
 | `resolve(query, [callback])` | Looks up the name and type of the query and adds the answers to it, or sets its response code: `enoname` when the name does not exist, an empty answer when it has no records of the type, `erefuse` and `enotimp` as the server said, `eserver` for anything else (a timeout). Sets the RA flag. Without a callback it returns a promise for the query |
 | `lookup(name, type)` | A promise for `[{record, ttl}]`, rejected with the error of the resolver (`err.code` is one of the codes of the `dns` module) |
-| `types()` | The types that can be looked up: A, AAAA, CNAME, MX, NS, PTR, SOA, SRV, TXT. Another type is answered with `enotimp` |
+| `types()` | The types looked up with the resolver of Node.js: A, AAAA, CNAME, MX, NS, PTR, SOA, SRV, TXT. Any other data type (CAA, TLSA, SSHFP, NAPTR, SVCB, HTTPS, DNAME, `TYPE<n>`) is asked of the same servers by the recursor itself, with the records' own TTL; `timeout` defaults to 5000 and `tries` to 2 for those. Meta types (AXFR, ANY, ...) are answered with `enotimp` |
 | `servers()` | The servers it asks |
 | `cancel()` | Cancels the lookups in progress, which then fail |
 
