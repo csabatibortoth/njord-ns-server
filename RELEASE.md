@@ -1,3 +1,17 @@
+# Unreleased
+
+## New features
+
+- **More record types** (todo 4.1): `CAARecord`, `TLSARecord`, `SSHFPRecord`,
+  `NAPTRRecord`, `SVCBRecord`, `HTTPSRecord` (RFC 9460, with every service
+  parameter), `DNAMERecord`, and `GenericRecord` for any other data type (RFC
+  3597: its data as hex). Each checks its data (`valid()`, `invalid()`, the
+  SVCB rules with `problem()`); `named.transfer()` reads them back with the
+  same properties. Checked against BIND 9.18: its zone with all of them read by
+  AXFR, and served again by njord: `dig` prints the same answers for both.
+- `query.type()` is `TYPE<n>` for a type without a name here, instead of
+  `undefined`; more names are known (LOC, DS, DNSKEY, RRSIG, NSEC, URI, ...).
+
 # Njord NS Server 2.5.0
 
 ## New features
