@@ -1,3 +1,17 @@
+# Unreleased
+
+## New features
+
+- **`named.transfer()`** (AES-28): the client side of a zone transfer. Asks a
+  primary for a zone over TCP (AXFR, or IXFR from a serial), signs the request
+  with a TSIG key and checks every message of the answer (RFC 8945 5.3.1, also
+  answers with unsigned messages in between), and returns the records parsed:
+  the whole zone, the changes step by step, or "current". Checked against BIND
+  9.18 as the primary: AXFR, a two-step IXFR from its journal, BADSIG for a
+  wrong key.
+- `named.tsig.signRequest()` and `named.tsig.responseVerifier()`: the client side
+  of TSIG.
+
 # Njord NS Server 2.4.0
 
 ## New features
