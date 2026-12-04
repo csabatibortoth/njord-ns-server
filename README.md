@@ -315,7 +315,7 @@ example.com AXFR` asks it.
 An address is easy to fake on a shared network; a shared key is not. With
 TSIG (RFC 8945) the secondary signs its request and the server signs every
 message of the answer with the same key (HMAC-SHA256, -384 or -512; no MD5 or
-SHA-1, no truncated MACs). `named.tsig` checks and signs:
+SHA-1; a truncated MAC is checked and refused with BADTRUNC). `named.tsig` checks and signs:
 
 ```js
 const keys = named.tsig.keys([
@@ -328,10 +328,9 @@ server.on('query', (query) => {
     if (!check) {
       query.setError('erefuse');
     } else if (!check.ok) {
-      // BADKEY or BADSIG: NOTAUTH with an unsigned TSIG; BADTIME: signed, with the time of the server
+      // NOTAUTH; BADKEY and BADSIG with an unsigned TSIG, BADTIME and BADTRUNC signed (their MAC was right)
       query.setError(check.error === 'FORMERR' ? 'eformat' : 'enotauth');
-      if (check.error === 'BADTIME') query.setSigner(named.tsig.signer(check));
-      else if (check.error !== 'FORMERR') query.setSigner(named.tsig.errorRecord(check));
+      if (check.error !== 'FORMERR') query.setSigner(named.tsig.errorRecord(check));
     } else {
       // ... the records of the transfer, then:
       query.setSigner(named.tsig.signer(check));

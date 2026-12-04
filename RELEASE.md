@@ -3,8 +3,9 @@
 ## New features
 
 - **TSIG** (AES-27, RFC 8945): `named.tsig` checks the signature of a request
-  (`verify`: BADKEY, BADSIG, BADTIME) and signs every message of its answer
-  (`signer`, `errorRecord`), with HMAC-SHA256, -384 or -512. `query.setSigner()`
+  (`verify`: BADKEY, BADSIG, BADTIME, BADTRUNC) and signs every message of its
+  answer (`signer`, `errorRecord`), with HMAC-SHA256, -384 or -512. A truncated
+  MAC is checked and refused with BADTRUNC; only full MACs are accepted. `query.setSigner()`
   hands the encoded messages to a signer and keeps room for its record. New
   response code `enotauth` (NOTAUTH, 9). Checked with `dig -y`.
 
