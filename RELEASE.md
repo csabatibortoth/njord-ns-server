@@ -1,4 +1,4 @@
-# Unreleased (2.2.0)
+# Njord NS Server 2.2.0
 
 ## New features
 
