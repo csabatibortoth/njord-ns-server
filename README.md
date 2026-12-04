@@ -7,7 +7,7 @@ answers over UDP and TCP (including zone transfers), and has a recursor that
 asks other DNS servers for you.
 
 It implements the *common* part of DNS: the record types in use every day,
-the INET class only, and no DNSSEC or EDNS0.
+the INET class only, EDNS0 (the OPT record), and no DNSSEC.
 
 - [Requirements and testing](#requirements-and-testing)
 - [A first server](#a-first-server)
@@ -73,7 +73,7 @@ server.listen(15301, '127.0.0.1', async () => {
 |---|---|---|
 | `name` | `'named'` | Shown by `server.toString()` and in the log |
 | `log` | a bunyan logger at level `warn` | See [Logging](#logging) |
-| `tcpTimeout` | `30000` | Milliseconds a TCP connection may be idle; `0` keeps it open. See [TCP](#tcp) |
+| `tcpMaxConnections`, `tcpMaxPerClient`, `tcpIdleTimeout`, `tcpMessageTimeout`, `tcpLifetime`, `tcpMaxQueries`, `tcpMaxBuffered` | see [TCP](#tcp) | The limits of DNS over TCP. `tcpTimeout`, the idle timeout of 2.1, is still understood |
 
 ### Methods
 
@@ -83,6 +83,7 @@ server.listen(15301, '127.0.0.1', async () => {
 | `listenTcp(port, [address], [callback])` | Listens on TCP, the same way. A server usually listens on both, on the same port |
 | `send(query)` | Sends the answer to the query, over the transport it came in on. Returns at once; the `after` event follows |
 | `close([callback])` | Stops listening on UDP and TCP and closes the open TCP connections. The callback runs on `close` |
+| `stats()` | `{limits, tcp: {open, refused, idleClosed, messageTimeouts, lifetimeClosed, queryLimitClosed, bufferClosed}, edns: {formerr, badvers}}`: the limits in force and what they did since the start |
 
 ### Events
 
@@ -110,17 +111,20 @@ to it and set its response code, then send it.
 | `type()` | The type asked for: `'A'`, `'AAAA'`, `'MX'`, `'AXFR'`, … |
 | `operation()` | `'query'`, `'status'`, `'notify'` or `'update'` (throws for other opcodes) |
 | `transport()` | `'udp'` or `'tcp'` |
+| `edns()` | `null` when the query had no OPT record, or `{version, udpSize, do}` of the client's. The answer gets an OPT record of its own (see [EDNS0](#edns0)) |
 | `addAnswer(name, record, [ttl])` | Adds a record to the answer section. `ttl` is in seconds, an integer from 0 to 2147483647, default 5 |
 | `answers()` | The answers added so far: `[{name, type, record, ttl}]` |
-| `setError(code)` | Sets the response code: `'enoerr'` (default), `'eformat'`, `'eserver'`, `'enoname'` (NXDOMAIN), `'enotimp'` or `'erefuse'`. A `dns_` prefix and upper case are accepted |
+| `setError(code)` | Sets the response code: `'enoerr'` (default), `'eformat'`, `'eserver'`, `'enoname'` (NXDOMAIN), `'enotimp'`, `'erefuse'`, or `'ebadvers'` (an extended code, only for a query with EDNS). A `dns_` prefix and upper case are accepted |
 | `respond()` | The same as `server.send(query)`, by the server that received it |
 | `id` | The id of the message |
 | `_client` | `{family, address, port}` of the client (`udp4`, `udp6`, `tcp4` or `tcp6`) |
 
-The answer has the question, the answer section, and no authority or
-additional section. Whatever the client sent in those sections (such as an
-EDNS0 OPT record) is not repeated, so a UDP answer is limited to what fits in
-one datagram; a client that needs more asks again over TCP.
+The answer has the question, the answer section, no authority section, and
+in the additional section only an OPT record of its own when the query had
+one. Whatever else the client sent there is not repeated. Njord does not cut
+answers to the UDP size: a server that may answer more than fits (512 bytes,
+or the client's `edns().udpSize`) sets the TC flag itself, and the client asks
+again over TCP.
 
 The response codes, and answering a name that does not exist:
 
@@ -155,6 +159,24 @@ server.listen(15302, '127.0.0.1', async () => {
   server.close();
 });
 ```
+
+## EDNS0
+
+A query with an OPT record (RFC 6891) is answered with one, and the server
+checks it before your handler sees the query:
+
+| The query | The answer | Your `query` handler |
+|---|---|---|
+| No OPT record | No OPT record | Called; `edns()` is `null` |
+| One OPT record of version 0, in the additional section | An OPT record: UDP size 1232, version 0, DO clear, no options | Called; `edns()` has the client's size and DO bit |
+| An OPT record of a version above 0 | BADVERS (extended code 16) with an OPT record of version 0 | Not called |
+| More than one OPT record, one in the answer or authority section, one not for the root name, or records after the question that can not be read | FORMERR without an OPT record | Not called |
+
+The UDP size 1232 is the one of DNS Flag Day 2020: an answer of that size is
+not fragmented. The DO bit is never set, as Njord signs nothing. Options the
+client sent (such as a cookie) are not echoed. Over TCP, an answer split over
+several messages has the OPT record in each. The answers to wrong OPT records
+are counted in `server.stats().edns`.
 
 ## Records
 
@@ -199,14 +221,23 @@ and answered like the ones over UDP, and `query.transport()` tells them
 apart. A client may send several queries over one connection, one after the
 other or without waiting for the answers.
 
-What the server limits, and what it does not:
+The limits (RFC 7766 6.2), all options of `createServer`; `0` switches one off:
 
-| | |
-|---|---|
-| Message size | At most 65535 bytes, the limit of the length field. An answer that does not fit is split over several messages (only useful for AXFR) |
-| Idle connection | Closed after `tcpTimeout` milliseconds without data (default 30000; `0` turns it off) |
-| A message that is not a valid query | The connection is closed and `clientError` emitted |
-| Number of connections, connections per client, a whole-message deadline, the lifetime of a connection, the queries per connection, the size of the write buffer | **Not limited.** A slow client that sends a byte every few seconds keeps its connection, and many connections use memory. Listen on TCP where only trusted clients reach it, or limit connections in front of the server (a firewall, `connlimit`). The limits are planned (Aesir task AES-30) |
+| Option | Default | |
+|---|---|---|
+| `tcpMaxConnections` | `256` | Open connections in all. A new one over it is closed at once, before anything of it is read; the open ones are kept, so a flood of new connections can not push out the clients already served |
+| `tcpMaxPerClient` | `16` | Open connections of one client: an IPv4 address, or an IPv6 /64. Loopback (`127.0.0.0/8`, `::1`) is not held to it, but to `tcpMaxConnections` |
+| `tcpIdleTimeout` | `10000` | Milliseconds without a message under way and with every answer sent. It starts again after each complete message, not after each byte, and does not run while an answer is still to come |
+| `tcpMessageTimeout` | `5000` | Milliseconds from the first byte of a message (its length) until the whole of it has arrived. More bytes do not move it, so a client that sends a byte now and then (slowloris) is closed |
+| `tcpLifetime` | `120000` | Milliseconds a connection may live. Then nothing more is read; the queries already read are answered, and the connection ends |
+| `tcpMaxQueries` | `1000` | Queries on one connection; then the same. Queries the client sent after the last one are not answered |
+| `tcpMaxBuffered` | `262144` | Bytes of answers waiting for a client that does not read them; past it the connection is closed |
+
+A message is at most 65535 bytes, the limit of its length field; one that is
+not a valid query closes the connection and emits `clientError`. A handler that
+never answers can not keep a connection that should end: it is closed after
+the idle (or message) timeout at the latest. Every limit is counted in
+`server.stats().tcp`.
 
 The connections are closed by `server.close()`.
 
