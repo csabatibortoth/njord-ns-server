@@ -182,3 +182,16 @@ test('over TCP, an answer split over several messages has the OPT record in each
     assert.equal(answerOpt(m).size, 1232);
   }
 });
+
+test('FORMERR and BADVERS answers are never larger than the question (they bypass a rate limiter)', async () => {
+  for (const message of [
+    query({ ar: 1, records: opt({ version: 1 }) }),
+    query({ ar: 1, records: opt({ version: 1, data: '000a00080102030405060708' }) }),
+    query({ ar: 2, records: opt() + opt() }),
+    query({ an: 1, records: opt() }),
+    query({ ar: 1, records: opt({ name: '016100' }) }),
+  ]) {
+    const answer = await udp(message);
+    assert.ok(answer.length <= message.length, `${answer.length} > ${message.length}`);
+  }
+});

@@ -282,3 +282,63 @@ test('every way a connection ends leaves nothing behind', async () => {
     await stop();
   }
 });
+
+// AES-30 review: an answer is pending until it has left the process, not when it is queued
+function hugeAnswer(megabytes) {
+  const text = 'h'.repeat(250);
+  const count = Math.ceil((megabytes * 1024 * 1024) / 270);
+  return (query) => {
+    for (let i = 0; i < count; i++) query.addAnswer(query.name(), new named.TXTRecord(text), 60);
+  };
+}
+
+test('a draining connection whose client does not read its last answer is closed within the grace', async () => {
+  const { server, port, stop } = await start({ tcpMaxQueries: 1, tcpIdleTimeout: 300, tcpMaxBuffered: 512 * 1024 * 1024 }, { answer: hugeAnswer(24) });
+  try {
+    const c = connect(port);
+    await c.opened;
+    c.socket.pause(); // never reads
+    c.socket.write(frame(question(1)));
+    await until(() => server.stats().tcp.queryLimitClosed === 1, 10000);
+    const drainedAt = Date.now();
+    await until(() => server.stats().tcp.open === 0, 5000);
+    assert.ok(Date.now() - drainedAt < 3000, `closed ${Date.now() - drainedAt} ms after the drain`);
+    c.socket.destroy();
+  } finally {
+    await stop();
+  }
+});
+
+test('the idle timeout does not cut an answer a slow client is still reading', async () => {
+  const { port, stop } = await start({ tcpIdleTimeout: 300, tcpMaxBuffered: 512 * 1024 * 1024 }, { answer: hugeAnswer(24) });
+  try {
+    const socket = net.connect(port, HOST);
+    socket.on('error', () => {});
+    await new Promise((resolve) => socket.once('connect', resolve));
+    socket.pause();
+    socket.write(frame(question(1)));
+    await sleep(1000); // well past the idle timeout, the answer still queued
+    let bytes = 0;
+    let messages = 0;
+    let records = 0;
+    let buffered = Buffer.alloc(0);
+    const whole = new Promise((resolve) => {
+      socket.on('data', (chunk) => {
+        bytes += chunk.length;
+        buffered = buffered.length ? Buffer.concat([buffered, chunk]) : chunk;
+        while (buffered.length >= 2 && buffered.length >= 2 + buffered.readUInt16BE(0)) {
+          messages++;
+          records += buffered.readUInt16BE(2 + 6);
+          buffered = buffered.subarray(2 + buffered.readUInt16BE(0));
+        }
+      });
+      socket.once('close', resolve);
+    });
+    socket.resume();
+    await whole; // closed by the idle timeout once everything was read
+    assert.equal(records, Math.ceil((24 * 1024 * 1024) / 270), `every record of the answer (${bytes} bytes in ${messages} messages)`);
+    assert.equal(buffered.length, 0, 'the last message is whole');
+  } finally {
+    await stop();
+  }
+});
