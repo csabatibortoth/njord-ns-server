@@ -197,3 +197,44 @@ test('the text of a zone file for each type, as BIND 9.18 prints it (RFC 3597 fo
   assert.equal(text('TYPE65280', { rdata: '' }), '\\# 0');
   assert.equal(text('HINFO', { rdata: '03783836' }), '\\# 4 03783836');
 });
+
+test('review AES-33 #1: an inherited name (constructor, toString, __proto__) is not an SVCB parameter', () => {
+  for (const name of ['constructor', 'toString', 'hasOwnProperty', 'valueOf']) {
+    const record = new named.SVCBRecord('.', { params: { [name]: '' } });
+    assert.deepEqual(record.invalid(), ['params'], name);
+    assert.equal(record.problem(), `unknown parameter ${name}`);
+    assert.throws(() => rdata.encode('SVCB', { priority: 1, target: '.', params: { [name]: '' } }));
+  }
+  const proto = new named.HTTPSRecord('.', { params: JSON.parse('{"__proto__": "00"}') });
+  assert.deepEqual(proto.invalid(), ['params']);
+  // nor a mandatory key, nor what no-default-alpn needs
+  assert.deepEqual(new named.SVCBRecord('.', { params: { mandatory: ['constructor'], alpn: ['h2'] } }).invalid(), ['params']);
+  assert.deepEqual(new named.SVCBRecord('.', { params: { 'no-default-alpn': true } }).invalid(), ['params']);
+});
+
+test('review AES-33 #2: a malformed SVCB value on the wire is refused, not made to fit (RFC 9460 7, 8)', () => {
+  const readName = (buf, at) => ({ name: '', next: at + 1 });
+  const svcb = (paramsHex) => Buffer.from(`0001 00 ${paramsHex}`.replace(/ /g, ''), 'hex');
+  const decode = (hex) => { const b = svcb(hex); return rdata.decode('SVCB', b, 0, b.length, readName); };
+  // the good forms still read
+  assert.deepEqual(decode('0001 0003 026832 0002 0000').params, { alpn: ['h2'], 'no-default-alpn': true });
+  for (const [what, hex] of [
+    ['no-default-alpn with a value', '0001 0003 026832 0002 0001 ff'],
+    ['an empty alpn', '0001 0000'],
+    ['an empty alpn id', '0001 0004 00 026832'],
+    ['mandatory with key 0', '0000 0002 0000'],
+    ['mandatory not in order', '0000 0004 0003 0001 0001 0003 026832 0003 0002 01bb'],
+    ['mandatory twice the same key', '0000 0004 0001 0001 0001 0003 026832'],
+    ['an empty ech', '0005 0000'],
+    ['a port of 3 bytes', '0003 0003 01bb00'],
+    ['dohpath not UTF-8', '0007 0002 c328'],
+  ]) assert.throws(() => decode(hex), RangeError, what);
+
+  // in a whole message, as named.transfer() and the recursor read it
+  const name = Buffer.from('057479706573' + '0474657374' + '00', 'hex');
+  const bad = svcb('0001 0003 026832 0002 0001 ff');
+  const message = Buffer.concat([Buffer.from([0x12, 0x34, 0x84, 0, 0, 1, 0, 1, 0, 0, 0, 0]), name, Buffer.from([0, 64, 0, 1]),
+    Buffer.from([0xc0, 12, 0, 64, 0, 1, 0, 0, 1, 44, 0, bad.length]), bad]);
+  const { parseAnswer } = require('../lib/transfer');
+  assert.throws(() => parseAnswer(message), /no-default-alpn/);
+});
