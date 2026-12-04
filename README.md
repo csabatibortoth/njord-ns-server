@@ -115,6 +115,8 @@ to it and set its response code, then send it.
 | `edns()` | `null` when the query had no OPT record, or `{version, udpSize, do}` of the client's. The answer gets an OPT record of its own (see [EDNS0](#edns0)) |
 | `addAnswer(name, record, [ttl])` | Adds a record to the answer section. `ttl` is in seconds, an integer from 0 to 2147483647, default 5 |
 | `answers()` | The answers added so far: `[{name, type, record, ttl}]` |
+| `addAuthority(name, record, [ttl])` | Adds a record to the authority section: the SOA record of the zone for a name that does not exist or has no data of the type (negative caching, RFC 2308), or NS records |
+| `authority()` | The authority records added so far, like `answers()` |
 | `setError(code)` | Sets the response code: `'enoerr'` (default), `'eformat'`, `'eserver'`, `'enoname'` (NXDOMAIN), `'enotimp'`, `'erefuse'`, or `'ebadvers'` (an extended code, only for a query with EDNS). A `dns_` prefix and upper case are accepted |
 | `respond()` | The same as `server.send(query)`, by the server that received it |
 | `id` | The id of the message |
@@ -126,12 +128,13 @@ RA, Z and AD start clear, whatever the client set, and are set by your handler
 (`dig` does by default) is never echoed: it would tell the client that data
 nobody validated is authentic.
 
-The answer has the question, the answer section, no authority section, and
-in the additional section only an OPT record of its own when the query had
+The answer has the question, the answer section, the authority section (empty
+unless `addAuthority()` was called), and in the additional section only an OPT record of its own when the query had
 one. Whatever else the client sent there is not repeated. Njord does not cut
 answers to the UDP size: a server that may answer more than fits (512 bytes,
 or the client's `edns().udpSize`) sets the TC flag itself, and the client asks
-again over TCP.
+again over TCP. Over TCP, an answer that is split over several messages has
+its authority records in the last one.
 
 The response codes, and answering a name that does not exist:
 
