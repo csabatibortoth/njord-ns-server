@@ -1,0 +1,35 @@
+# Gitea Actions version of .github/workflows/tests.yml (the GitHub test workflow was removed, AES-77: tests run here only). Tests only.
+# No third-party actions. Image local/ci-node22-chromium:1: Node 22 with git, built on the Docker runner.
+name: Tests
+on:
+  push:
+    branches: [develop, master, 'release/**']
+    tags: ['*']
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: local/ci-node22-chromium:1
+    steps:
+      - name: Fetch the pushed commit
+        env:
+          GIT_TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git -c credential.helper='!f() { echo username=ci; echo "password=$GIT_TOKEN"; }; f' \
+            fetch -q --tags https://git.toth.casa/tothcsaba/njord-ns-server.git "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+          git rev-parse HEAD
+      - name: Tool versions
+        run: node --version; npm --version
+      - run: npm ci
+      # AES-25: the advisories of the production dependencies are in the log of every run. Report only for now: it does not fail the run
+      - name: npm audit (production dependencies, report only)
+        continue-on-error: true
+        run: npm audit --omit=dev
+      - run: npm test

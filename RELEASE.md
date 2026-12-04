@@ -1,3 +1,46 @@
+# Njord NS Server 2.2.0
+
+## New features
+
+### Limits of DNS over TCP (AES-30)
+
+New options of `createServer`, each with a default and `0` to switch it off:
+`tcpMaxConnections` (256), `tcpMaxPerClient` (16, per IPv4 address or IPv6
+/64; loopback is not held to it), `tcpIdleTimeout` (10 s), `tcpMessageTimeout`
+(5 s from the first byte of a message: a client that drip-feeds is closed),
+`tcpLifetime` (120 s) and `tcpMaxQueries` (1000), after which the answers under
+way are sent and the connection ends, and `tcpMaxBuffered` (256 KiB of
+answers a client does not read). A connection over a cap is closed before it
+is read; the open ones are kept. `server.stats()` reports the limits and how
+often each one acted.
+
+### EDNS0 (AES-30)
+
+A query with an OPT record gets an answer with one of its own (UDP size 1232,
+version 0, DO clear, no options), and `query.edns()` tells the handler the
+client's size and DO bit. A version above 0 is answered BADVERS, and a wrong
+OPT record (more than one, outside the additional section, not for the root,
+or unreadable records) FORMERR, by the server itself. `setError('ebadvers')`
+is new.
+
+## Behaviour changes
+
+- The idle timeout of a TCP connection is 10 s instead of 30 s, and it counts
+  from the last complete message, not from the last byte. The option
+  `tcpTimeout` of 2.1 still sets it.
+- An answer to a query with an OPT record now has one (it had none), so it is
+  11 bytes longer.
+- A query whose records after the question can not be read is answered FORMERR
+  (they used to be ignored).
+
+## Documentation
+
+- The README documents the whole API (AES-67): the server's options, methods
+  and events, the query object, the record constructors and their defaults,
+  what TCP limits and what it does not yet, zone transfers and the recursor.
+  Its examples marked `js runnable` are run by `test/readme.test.js`, which
+  compares their output with the README's comments.
+
 # Njord NS Server 2.1.0
 
 This release completes the TODO list of the project: PTR records, better

@@ -200,18 +200,20 @@ test('null-response for a type without answers', async () => {
   assert.ok(response.equals(expected));
 });
 
-test('sections of the client are not echoed in the counts', async () => {
-  // an A query carrying an EDNS OPT record in the additional section
+test('the OPT record of the client is not echoed: the answer has our own (AES-30)', async () => {
+  // an A query carrying an EDNS OPT record (UDP size 4096, the DO bit) in the additional section
   const raw = dnsBuffer.encode('12 34 01 00 00 01 00 00 00 00 00 01 ' +
                                '07 65 78 61 6d 70 6c 65 03 63 6f 6d 00 ' +
                                '00 01 00 01 ' +
-                               '00 00 29 10 00 00 00 00 00 00 00');
+                               '00 00 29 10 00 00 00 80 00 00 00');
   const response = await exchange('udp4', PORT, HOST, raw);
   assert.equal(response.readUInt16BE(4), 1);   // qdCount
   assert.equal(response.readUInt16BE(6), 1);   // anCount
   assert.equal(response.readUInt16BE(8), 0);   // nsCount
-  assert.equal(response.readUInt16BE(10), 0);  // arCount
-  assert.equal(response.length, 12 + 17 + 16);
+  assert.equal(response.readUInt16BE(10), 1);  // arCount: our OPT
+  assert.equal(response.length, 12 + 17 + 16 + 11);
+  // root name, type OPT, UDP size 1232, extended rcode 0, version 0, DO clear, no options
+  assert.equal(response.subarray(-11).toString('hex'), '00' + '0029' + '04d0' + '00000000' + '0000');
 });
 
 test('the after event reports each response', () => {
