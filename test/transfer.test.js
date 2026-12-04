@@ -54,6 +54,23 @@ before(async () => {
       q.addAnswer('example.test', soaOf(7), 3600);
       q.addAnswer('b.example.test', new named.ARecord('192.0.2.3'), 60);
       q.addAnswer('example.test', soaOf(7), 3600);
+    } else if (mode === 'ixfr-wrong-base') {
+      // review AES-97 #1: a delta from 4 -> 7 to a client that has 5; its addition alone would fit
+      q.addAnswer('example.test', soaOf(7), 3600);
+      q.addAnswer('example.test', soaOf(4), 3600);
+      q.addAnswer('example.test', soaOf(7), 3600);
+      q.addAnswer('c.example.test', new named.ARecord('192.0.2.4'), 60);
+      q.addAnswer('example.test', soaOf(7), 3600);
+    } else if (mode === 'ixfr-backwards') {
+      q.addAnswer('example.test', soaOf(7), 3600);
+      q.addAnswer('example.test', soaOf(5), 3600);
+      q.addAnswer('example.test', soaOf(3), 3600);
+      q.addAnswer('example.test', soaOf(7), 3600);
+    } else if (mode === 'ixfr-past') {
+      q.addAnswer('example.test', soaOf(7), 3600);
+      q.addAnswer('example.test', soaOf(5), 3600);
+      q.addAnswer('example.test', soaOf(9), 3600);
+      q.addAnswer('example.test', soaOf(7), 3600);
     } else if (mode === 'empty') {
       // an answer without records
     } else if (mode === 'broken') {
@@ -98,6 +115,14 @@ test('IXFR: the changes, step by step; the SOA alone when current; the whole zon
     [[5, 6, ['192.0.2.1'], ['192.0.2.2']], [6, 7, ['192.0.2.2'], ['192.0.2.3']]]);
   mode = 'current';
   assert.deepEqual((await ask({ type: 'IXFR', serial: 7, key })).kind, 'current');
+  // review AES-97 #1: a delta that does not start from the serial asked for, goes back, or goes past the current one
+  mode = 'ixfr-wrong-base';
+  await assert.rejects(ask({ type: 'IXFR', serial: 5, key }), /start from serial 4, not from the serial asked for \(5\)/);
+  assert.equal((await ask({ type: 'IXFR', serial: 4, key })).steps.length, 1, 'the same answer is right for a client that has 4');
+  mode = 'ixfr-backwards';
+  await assert.rejects(ask({ type: 'IXFR', serial: 5, key }), /from serial 5 back to 3/);
+  mode = 'ixfr-past';
+  await assert.rejects(ask({ type: 'IXFR', serial: 5, key }), /past the current serial 7/);
   mode = 'axfr-for-ixfr';
   const whole = await ask({ type: 'IXFR', serial: 1, key });
   assert.equal(whole.kind, 'axfr');

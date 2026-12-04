@@ -9,6 +9,8 @@
   the whole zone, the changes step by step, or "current". Checked against BIND
   9.18 as the primary: AXFR, a two-step IXFR from its journal, BADSIG for a
   wrong key.
+  An IXFR answer must start from the serial asked for, every step must go
+  forward (RFC 1982) and none past the current serial; otherwise it is refused.
 - `named.tsig.signRequest()` and `named.tsig.responseVerifier()`: the client side
   of TSIG.
 
