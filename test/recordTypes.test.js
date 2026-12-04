@@ -154,6 +154,7 @@ test('the recursor asks for the new types itself, of the same servers, with thei
   const priv = await recursor.lookup('private.types.test', 'TYPE65281');
   assert.equal(priv[0].record.rdata, '0102030405');
   assert.equal((await recursor.lookup('hinfo.types.test', 'HINFO'))[0].record._type, 'HINFO');
+  assert.equal((await recursor.lookup('hinfo.types.test', 'TYPE13'))[0].record.rdata, '03783836054c696e7578', 'asked by number');
   await assert.rejects(recursor.lookup('nothing.types.test', 'CAA'), (err) => err.code === 'ENODATA');
   await assert.rejects(recursor.lookup('types.test', 'TYPE252'), (err) => err.code === 'ENOTIMP');
   // a query answered through the recursor
