@@ -111,6 +111,7 @@ to it and set its response code, then send it.
 | `type()` | The type asked for: `'A'`, `'AAAA'`, `'MX'`, `'AXFR'`, … |
 | `operation()` | `'query'`, `'status'`, `'notify'` or `'update'` (throws for other opcodes) |
 | `transport()` | `'udp'` or `'tcp'` |
+| `adRequested()` | Whether the client asked for the AD bit: AD in its question or DO in its OPT record. Set `query._flags.ad = true` only for such a client, and only for data you validated |
 | `edns()` | `null` when the query had no OPT record, or `{version, udpSize, do}` of the client's. The answer gets an OPT record of its own (see [EDNS0](#edns0)) |
 | `addAnswer(name, record, [ttl])` | Adds a record to the answer section. `ttl` is in seconds, an integer from 0 to 2147483647, default 5 |
 | `answers()` | The answers added so far: `[{name, type, record, ttl}]` |
@@ -118,6 +119,12 @@ to it and set its response code, then send it.
 | `respond()` | The same as `server.send(query)`, by the server that received it |
 | `id` | The id of the message |
 | `_client` | `{family, address, port}` of the client (`udp4`, `udp6`, `tcp4` or `tcp6`) |
+
+The flags of the answer keep the opcode, RD and CD of the question; AA, TC,
+RA, Z and AD start clear, whatever the client set, and are set by your handler
+(`query._flags.aa`, `.ra`, `.ad`). In particular the AD bit a client sends
+(`dig` does by default) is never echoed: it would tell the client that data
+nobody validated is authentic.
 
 The answer has the question, the answer section, no authority section, and
 in the additional section only an OPT record of its own when the query had

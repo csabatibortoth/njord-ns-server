@@ -1,3 +1,14 @@
+# Unreleased
+
+## Fixed
+
+- **The flags of the question are no longer echoed** (AES-92). An answer kept
+  every flag of the question, so a client that set AD (`dig` does by default)
+  got AD back: "this data is authentic", for data nobody validated. AA, TC, RA,
+  Z and AD now start clear; the opcode, RD and CD are kept.
+- New `query.adRequested()`: whether the client asked for AD (by AD or DO), so
+  a handler that validates can set it for that client.
+
 # Njord NS Server 2.2.0
 
 ## New features
