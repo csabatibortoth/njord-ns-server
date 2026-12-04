@@ -117,7 +117,7 @@ to it and set its response code, then send it.
 | `answers()` | The answers added so far: `[{name, type, record, ttl}]` |
 | `addAuthority(name, record, [ttl])` | Adds a record to the authority section: the SOA record of the zone for a name that does not exist or has no data of the type (negative caching, RFC 2308), or NS records |
 | `authority()` | The authority records added so far, like `answers()` |
-| `setError(code)` | Sets the response code: `'enoerr'` (default), `'eformat'`, `'eserver'`, `'enoname'` (NXDOMAIN), `'enotimp'`, `'erefuse'`, or `'ebadvers'` (an extended code, only for a query with EDNS). A `dns_` prefix and upper case are accepted |
+| `setError(code)` | Sets the response code: `'enoerr'` (default), `'eformat'`, `'eserver'`, `'enoname'` (NXDOMAIN), `'enotimp'`, `'erefuse'`, `'eyxdomain'` (a DNAME substitution that is too long, RFC 6672), or `'ebadvers'` (an extended code, only for a query with EDNS). A `dns_` prefix and upper case are accepted |
 | `respond()` | The same as `server.send(query)`, by the server that received it |
 | `id` | The id of the message |
 | `_client` | `{family, address, port}` of the client (`udp4`, `udp6`, `tcp4` or `tcp6`) |
@@ -217,6 +217,10 @@ The parameters of SVCB and HTTPS are named as in zone files (`mandatory`, `alpn`
 `no-default-alpn`, `port`, `ipv4hint`, `ech` in base64, `ipv6hint`, `dohpath`,
 `key<n>` in hex) and sent in the order of their keys. `query.type()` names a type
 without a name here `TYPE<n>`, and a generic record of it answers that question.
+
+`require('njord-ns-server/lib/rdata').toText(type, data)` gives the data of these
+types as the text of a zone file, as BIND prints it: `0 issue "letsencrypt.org"`,
+`1 . alpn="h2,h3" port=8443`, `\# 2 0102` for a generic record (RFC 3597).
 
 Names are written without the trailing dot. The TTL of an answer is the one
 given to `addAnswer`, not a property of the record.

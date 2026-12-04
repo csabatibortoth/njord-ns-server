@@ -9,6 +9,11 @@
   SVCB rules with `problem()`); `named.transfer()` reads them back with the
   same properties. Checked against BIND 9.18: its zone with all of them read by
   AXFR, and served again by njord: `dig` prints the same answers for both.
+- `rdata.toText(type, data)`: the zone file text of the new types, the same as
+  BIND 9.18 prints for each record of the test zone (an alpn with an escaped
+  comma included).
+- `setError('eyxdomain')`: YXDOMAIN (6), for a DNAME substitution that would
+  make a name too long (RFC 6672 2.2).
 - **The recursor answers the new types too**: the resolver of node can not ask
   for HTTPS, SVCB, CAA, TLSA and the rest, so the recursor asks the same
   servers itself (UDP with EDNS, TCP when truncated; the id, question and

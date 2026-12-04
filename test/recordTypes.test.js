@@ -176,3 +176,23 @@ test('the recursor asks for the new types itself, of the same servers, with thei
     await new Promise((resolve) => server2.close(resolve));
   }
 });
+
+test('the text of a zone file for each type, as BIND 9.18 prints it (RFC 3597 for a generic record)', () => {
+  const text = (type, data) => rdata.toText(type, data);
+  assert.equal(text('CAA', { flags: 0, tag: 'issue', value: 'letsencrypt.org; validationmethods=dns-01' }), '0 issue "letsencrypt.org; validationmethods=dns-01"');
+  assert.equal(text('CAA', { flags: 128, tag: 'iodef', value: 'say "hi" \\ ok' }), '128 iodef "say \\"hi\\" \\\\ ok"');
+  assert.equal(text('HTTPS', { priority: 1, target: '.', params: { port: 8443, mandatory: ['port', 'alpn'], alpn: ['h2', 'h3'], ipv4hint: ['192.0.2.1', '192.0.2.2'], ipv6hint: ['2001:db8::1'] } }),
+    '1 . mandatory=alpn,port alpn="h2,h3" port=8443 ipv4hint=192.0.2.1,192.0.2.2 ipv6hint=2001:db8::1');
+  assert.equal(text('SVCB', { priority: 1, target: 'dns.types.test', params: { alpn: ['h2'], 'no-default-alpn': true, dohpath: '/dns-query{?dns}', key65000: '666f6f' } }),
+    '1 dns.types.test. alpn="h2" no-default-alpn dohpath="/dns-query{?dns}" key65000="foo"');
+  // RFC 9460 A.1: a comma and a backslash inside an alpn id, escaped twice (BIND prints the same)
+  assert.equal(text('SVCB', { priority: 1, target: 'x.test', params: { alpn: ['f\\oo,bar', 'h2'] } }), '1 x.test. alpn="f\\\\\\\\oo\\\\,bar,h2"');
+  assert.equal(text('HTTPS', { priority: 0, target: 'cdn.example.net', params: {} }), '0 cdn.example.net.');
+  assert.equal(text('NAPTR', { order: 10, preference: 100, flags: 'u', service: 'E2U+sip', regexp: '!^.*$!sip:info@types.test!', replacement: '.' }),
+    '10 100 "u" "E2U+sip" "!^.*$!sip:info@types.test!" .');
+  assert.equal(text('TLSA', { usage: 3, selector: 1, matchingType: 1, certificate: TLSA_HASH }), `3 1 1 ${TLSA_HASH.toUpperCase()}`);
+  assert.equal(text('SSHFP', { algorithm: 4, fingerprintType: 2, fingerprint: 'ab'.repeat(32) }), `4 2 ${'AB'.repeat(32)}`);
+  assert.equal(text('DNAME', { target: 'new.example.net' }), 'new.example.net.');
+  assert.equal(text('TYPE65280', { rdata: '' }), '\\# 0');
+  assert.equal(text('HINFO', { rdata: '03783836' }), '\\# 4 03783836');
+});
