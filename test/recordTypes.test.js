@@ -142,3 +142,37 @@ test('what is wrong is refused', () => {
   bad(new named.GenericRecord(99, 'xyz'), 'rdata');
   assert.throws(() => new named.GenericRecord('HINFO', '00'), /TYPE<n>/);
 });
+
+test('the recursor asks for the new types itself, of the same servers, with their own TTL', async () => {
+  const recursor = named.createRecursor({ servers: [`${HOST}:${PORT}`], timeout: 1000, tries: 1 });
+  const https = await recursor.lookup('types.test', 'HTTPS');
+  assert.equal(https.length, 1);
+  assert.equal(https[0].ttl, 300);
+  assert.deepEqual(dataOf(https[0].record), dataOf(RECORDS[6][1]));
+  const caa = await recursor.lookup('types.test', 'CAA');
+  assert.equal(caa.length, 2);
+  const priv = await recursor.lookup('private.types.test', 'TYPE65281');
+  assert.equal(priv[0].record.rdata, '0102030405');
+  assert.equal((await recursor.lookup('hinfo.types.test', 'HINFO'))[0].record._type, 'HINFO');
+  await assert.rejects(recursor.lookup('nothing.types.test', 'CAA'), (err) => err.code === 'ENODATA');
+  await assert.rejects(recursor.lookup('types.test', 'TYPE252'), (err) => err.code === 'ENOTIMP');
+  // a query answered through the recursor
+  const server2 = named.createServer();
+  server2.on('query', (q) => recursor.resolve(q, () => server2.send(q)));
+  await new Promise((resolve) => server2.listen(PORT + 1, HOST, resolve));
+  try {
+    const PORT0 = PORT;
+    const answer = await new Promise((resolve, reject) => {
+      const socket = dgram.createSocket('udp4');
+      const labels = Buffer.from('0574797065730474657374' + '00', 'hex');
+      const q = Buffer.concat([Buffer.from([0xab, 0xcd, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0]), labels, Buffer.from([0, 65, 0, 1])]);
+      const timer = setTimeout(() => { socket.close(); reject(new Error('no answer')); }, 3000);
+      socket.on('message', (a) => { clearTimeout(timer); socket.close(); resolve(a); });
+      socket.send(q, PORT0 + 1, HOST);
+    });
+    assert.equal(answer[3] & 15, 0);
+    assert.equal(answer.readUInt16BE(6), 1, 'one HTTPS answer, forwarded');
+  } finally {
+    await new Promise((resolve) => server2.close(resolve));
+  }
+});

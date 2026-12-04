@@ -410,7 +410,7 @@ the ones of the system, unless you name them. It uses the resolver of Node.js
 |---|---|
 | `resolve(query, [callback])` | Looks up the name and type of the query and adds the answers to it, or sets its response code: `enoname` when the name does not exist, an empty answer when it has no records of the type, `erefuse` and `enotimp` as the server said, `eserver` for anything else (a timeout). Sets the RA flag. Without a callback it returns a promise for the query |
 | `lookup(name, type)` | A promise for `[{record, ttl}]`, rejected with the error of the resolver (`err.code` is one of the codes of the `dns` module) |
-| `types()` | The types that can be looked up: A, AAAA, CNAME, MX, NS, PTR, SOA, SRV, TXT. Another type is answered with `enotimp` |
+| `types()` | The types looked up with the resolver of Node.js: A, AAAA, CNAME, MX, NS, PTR, SOA, SRV, TXT. Any other data type (CAA, TLSA, SSHFP, NAPTR, SVCB, HTTPS, DNAME, `TYPE<n>`) is asked of the same servers by the recursor itself, with the records' own TTL; `timeout` defaults to 5000 and `tries` to 2 for those. Meta types (AXFR, ANY, ...) are answered with `enotimp` |
 | `servers()` | The servers it asks |
 | `cancel()` | Cancels the lookups in progress, which then fail |
 

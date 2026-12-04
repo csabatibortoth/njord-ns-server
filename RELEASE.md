@@ -9,6 +9,11 @@
   SVCB rules with `problem()`); `named.transfer()` reads them back with the
   same properties. Checked against BIND 9.18: its zone with all of them read by
   AXFR, and served again by njord: `dig` prints the same answers for both.
+- **The recursor answers the new types too**: the resolver of node can not ask
+  for HTTPS, SVCB, CAA, TLSA and the rest, so the recursor asks the same
+  servers itself (UDP with EDNS, TCP when truncated; the id, question and
+  type of the answer checked) and gives the records with their own TTL.
+  Before, these questions were answered NOTIMP.
 - `query.type()` is `TYPE<n>` for a type without a name here, instead of
   `undefined`; more names are known (LOC, DS, DNSKEY, RRSIG, NSEC, URI, ...).
 
