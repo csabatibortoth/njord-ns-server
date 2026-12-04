@@ -1,3 +1,13 @@
+# Unreleased
+
+## Documentation
+
+- The README documents the whole API (AES-67): the server's options, methods
+  and events, the query object, the record constructors and their defaults,
+  what TCP limits and what it does not yet, zone transfers and the recursor.
+  Its examples marked `js runnable` are run by `test/readme.test.js`, which
+  compares their output with the README's comments.
+
 # Njord NS Server 2.1.0
 
 This release completes the TODO list of the project: PTR records, better
