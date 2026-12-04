@@ -345,6 +345,31 @@ server.on('query', (query) => {
 `sign`. `dig -y hmac-sha256:transfer.example.com:<secret> example.com AXFR`
 asks with a key; a BIND or Knot secondary does with a `key` statement.
 
+### Asking a primary for a zone
+
+`named.transfer()` is the other side: it asks a primary (BIND, Knot, another
+njord server) for a zone over TCP, signs the request with a TSIG key when one is
+given, checks the signature of every message of the answer, and parses the
+records:
+
+```js
+const key = named.tsig.keys([{ name: 'transfer.example.com', algorithm: 'hmac-sha256', secret: process.env.TSIG_SECRET }])
+  .get('transfer.example.com');
+
+const result = await named.transfer({ host: '192.0.2.53', zone: 'example.com', type: 'IXFR', serial: 2026120401, key });
+// { kind: 'axfr', soa, records }                        the whole zone
+// { kind: 'ixfr', soa, steps: [{ from, to, deleted, added }] }   the changes since the serial, oldest first
+// { kind: 'current', soa }                              the serial asked is the current one
+```
+
+A record is `{ name, type, ttl, data }`, with `data` as the record classes take
+it (`A`: `{ target }`, `MX`: `{ exchange, priority }`, `SRV`: `{ target, port,
+priority, weight }`, `TXT`: `{ target, strings }`, `SOA`: `{ host, admin, serial,
+refresh, retry, expire, ttl }`); a type this package has no class for comes as
+`{ rdata: '<hex>' }` with the type `TYPE<number>`. An answer with an error code
+rejects with `err.rcode` (`REFUSED`, `NOTAUTH`...). Options: `port` (53),
+`timeout` (30000 ms without progress), `maxBytes` (512 MiB), `localAddress`.
+
 ## Recursor
 
 A recursor is a DNS client that answers a query by asking other DNS servers:
