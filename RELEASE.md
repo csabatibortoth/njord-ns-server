@@ -1,4 +1,4 @@
-# Unreleased
+# Njord NS Server 2.4.0
 
 ## New features
 
@@ -7,7 +7,9 @@
   answer (`signer`, `errorRecord`), with HMAC-SHA256, -384 or -512. A truncated
   MAC is checked and refused with BADTRUNC; only full MACs are accepted. `query.setSigner()`
   hands the encoded messages to a signer and keeps room for its record. New
-  response code `enotauth` (NOTAUTH, 9). Checked with `dig -y`.
+  response code `enotauth` (NOTAUTH, 9). Checked with `dig -y` and a BIND 9.18
+  secondary.
+- `IXFR` is a known query type (RFC 1995), so a handler can answer it.
 
 - **The authority section** (AES-26): `query.addAuthority(name, record, ttl)`
   and `query.authority()`. A server answers a name that does not exist
@@ -23,6 +25,12 @@
   larger than 256 KiB (a zone transfer of a big zone) to a client that reads
   slowly closed the connection at once. Only the answers before it count now:
   a client that does not read is still closed at its next answer.
+
+## Upgrading
+
+- Nothing changes for a handler that does not call the new methods. Only
+  `tcpMaxBuffered` behaves differently: it no longer closes the connection for
+  one large answer, only when earlier answers are still waiting.
 
 # Njord NS Server 2.3.0
 
