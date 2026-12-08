@@ -52,4 +52,5 @@ jobs:
           test "$GITHUB_REF_NAME" = "$(node -p 'require("./package.json").version')"
           git merge-base --is-ancestor "$GITHUB_SHA" origin/master
 
-      - run: npm publish
+      # no package scripts run in the job that holds the publishing identity
+      - run: npm publish --ignore-scripts
