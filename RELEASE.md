@@ -1,3 +1,10 @@
+# Njord NS Server 2.7.0
+
+- No dependency on `bunyan` any more (it brought `mv`, `rimraf` and an old `glob`
+  with known advisories). The default logger is built in and writes the same
+  format. **If your program uses `bunyan` itself, add it to your own
+  dependencies.** A bunyan logger passed as `log` works as before.
+
 # Njord NS Server 2.6.1
 
 No change of the code.

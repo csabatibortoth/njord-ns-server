@@ -75,7 +75,7 @@ Create a new named server.
 
 options is an object which may specify:
 
-- log: an optional bunyan logger
+- log: an optional logger of your own (for example bunyan); without one, warnings and errors go to stdout
 - name: an optional name used to identify the server
 - tcpTimeout: the number of milliseconds after which an idle TCP connection is
   closed. Defaults to 30000, and 0 disables the timeout.

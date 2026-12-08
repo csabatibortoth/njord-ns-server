@@ -1,7 +1,7 @@
 {
   "name": "njord-ns-server",
   "description": "DNS server library for node.js",
-  "version": "2.6.1",
+  "version": "2.7.0",
   "author": "Csaba Tibor Toth csaba.tibor.toth@outlook.com",
   "contributors": [],
   "files": [
@@ -22,7 +22,6 @@
     "node": ">=20"
   },
   "dependencies": {
-    "bunyan": "^1.8.15",
     "ipaddr.js": "^2.5.0"
   },
   "license": "MIT"
