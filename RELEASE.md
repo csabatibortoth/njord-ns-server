@@ -1,3 +1,10 @@
+# Njord NS Server 2.6.1
+
+No change of the code.
+
+- The package holds only what is needed: no CI files or tests.
+- Published to npm by GitHub from the version tag (trusted publishing, with provenance).
+
 # Njord NS Server 2.6.0
 
 ## New features
