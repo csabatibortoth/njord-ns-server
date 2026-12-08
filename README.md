@@ -117,6 +117,8 @@ to it and set its response code, then send it.
 | `answers()` | The answers added so far: `[{name, type, record, ttl}]` |
 | `addAuthority(name, record, [ttl])` | Adds a record to the authority section: the SOA record of the zone for a name that does not exist or has no data of the type (negative caching, RFC 2308), or NS records |
 | `authority()` | The authority records added so far, like `answers()` |
+| `addAdditional(name, record, [ttl])` | Adds a record to the additional section, for example the addresses (glue) of the name servers of a referral. Not written for zone transfers |
+| `additional()` | The additional records added so far |
 | `setError(code)` | Sets the response code: `'enoerr'` (default), `'eformat'`, `'eserver'`, `'enoname'` (NXDOMAIN), `'enotimp'`, `'erefuse'`, `'eyxdomain'` (a DNAME substitution that is too long, RFC 6672), or `'ebadvers'` (an extended code, only for a query with EDNS). A `dns_` prefix and upper case are accepted |
 | `respond()` | The same as `server.send(query)`, by the server that received it |
 | `id` | The id of the message |
@@ -129,7 +131,7 @@ RA, Z and AD start clear, whatever the client set, and are set by your handler
 nobody validated is authentic.
 
 The answer has the question, the answer section, the authority section (empty
-unless `addAuthority()` was called), and in the additional section only an OPT record of its own when the query had
+unless `addAuthority()` was called), and in the additional section what `addAdditional()` added and an OPT record of its own when the query had
 one. Whatever else the client sent there is not repeated. Njord does not cut
 answers to the UDP size: a server that may answer more than fits (512 bytes,
 or the client's `edns().udpSize`) sets the TC flag itself, and the client asks
