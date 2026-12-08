@@ -1,3 +1,7 @@
+# Njord NS Server 2.8.0
+
+- `query.addAdditional(name, record, ttl)` and `query.additional()`: the additional section of an answer, for the glue of a referral.
+
 # Njord NS Server 2.7.0
 
 - No dependency on `bunyan` any more (it brought `mv`, `rimraf` and an old `glob`
