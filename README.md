@@ -463,10 +463,13 @@ Put a cache in front of it when the same names are asked often.
 
 ## Logging
 
-Njord logs with [bunyan](https://github.com/trentm/node-bunyan), at level
-`warn` unless you pass your own logger as `log`. Any logger with `child`,
+Without a logger of yours, Njord writes warnings and errors to stdout, one JSON
+object a line (the format of [bunyan](https://github.com/trentm/node-bunyan)).
+Pass your own logger as `log` to change that. Any logger with `child`,
 `trace`, `debug`, `info`, `warn` and `error` works; `named.bunyan.serializers`
 has a serializer for queries (`query`) and errors (`err`):
+
+With bunyan (install it yourself: it is no longer a dependency of Njord):
 
 ```js
 const bunyan = require('bunyan');
