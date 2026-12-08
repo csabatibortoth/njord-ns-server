@@ -4,6 +4,7 @@
   "version": "2.6.0",
   "author": "Csaba Tibor Toth csaba.tibor.toth@outlook.com",
   "contributors": [],
+  "files": ["lib/", "docs/", "examples/", "RELEASE.md"],
   "repository": {
     "type": "git",
     "url": "https://github.com/csabatibortoth/njord-ns-server.git"
