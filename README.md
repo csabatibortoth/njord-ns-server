@@ -119,6 +119,7 @@ to it and set its response code, then send it.
 | `authority()` | The authority records added so far, like `answers()` |
 | `addAdditional(name, record, [ttl])` | Adds a record to the additional section, for example the addresses (glue) of the name servers of a referral. Not written for zone transfers |
 | `additional()` | The additional records added so far |
+| `setDnssecOk()` | The OPT record of the answer gets the DO flag: for a handler that answers with DNSSEC records |
 | `setError(code)` | Sets the response code: `'enoerr'` (default), `'eformat'`, `'eserver'`, `'enoname'` (NXDOMAIN), `'enotimp'`, `'erefuse'`, `'eyxdomain'` (a DNAME substitution that is too long, RFC 6672), or `'ebadvers'` (an extended code, only for a query with EDNS). A `dns_` prefix and upper case are accepted |
 | `respond()` | The same as `server.send(query)`, by the server that received it |
 | `id` | The id of the message |

@@ -1,3 +1,7 @@
+# Njord NS Server 2.9.0
+
+- For DNSSEC signing: `named.Protocol.encodeRdata(typeCode, record)` (the data of a record, uncompressed) and `query.setDnssecOk()` (the DO flag of the answer).
+
 # Njord NS Server 2.8.0
 
 - `query.addAdditional(name, record, ttl)` and `query.additional()`: the additional section of an answer, for the glue of a referral.
