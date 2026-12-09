@@ -7,7 +7,8 @@ answers over UDP and TCP (including zone transfers), and has a recursor that
 asks other DNS servers for you.
 
 It implements the *common* part of DNS: the record types in use every day,
-the INET class only, EDNS0 (the OPT record), and no DNSSEC.
+the INET class only, EDNS0 (the OPT record), and no DNSSEC of its own: a handler that signs its answers adds the
+DNSSEC records and sets the DO flag (`setDnssecOk()`, `Protocol.encodeRdata()`), as Odin NS Manager does.
 
 - [Requirements and testing](#requirements-and-testing)
 - [A first server](#a-first-server)
