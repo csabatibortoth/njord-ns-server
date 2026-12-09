@@ -7,7 +7,8 @@ answers over UDP and TCP (including zone transfers), and has a recursor that
 asks other DNS servers for you.
 
 It implements the *common* part of DNS: the record types in use every day,
-the INET class only, EDNS0 (the OPT record), and no DNSSEC.
+the INET class only, EDNS0 (the OPT record), and no DNSSEC of its own: a handler that signs its answers adds the
+DNSSEC records and sets the DO flag (`setDnssecOk()`, `Protocol.encodeRdata()`), as Odin NS Manager does.
 
 - [Requirements and testing](#requirements-and-testing)
 - [A first server](#a-first-server)
@@ -119,6 +120,7 @@ to it and set its response code, then send it.
 | `authority()` | The authority records added so far, like `answers()` |
 | `addAdditional(name, record, [ttl])` | Adds a record to the additional section, for example the addresses (glue) of the name servers of a referral. Not written for zone transfers |
 | `additional()` | The additional records added so far |
+| `setDnssecOk()` | The OPT record of the answer gets the DO flag: for a handler that answers with DNSSEC records |
 | `setError(code)` | Sets the response code: `'enoerr'` (default), `'eformat'`, `'eserver'`, `'enoname'` (NXDOMAIN), `'enotimp'`, `'erefuse'`, `'eyxdomain'` (a DNAME substitution that is too long, RFC 6672), or `'ebadvers'` (an extended code, only for a query with EDNS). A `dns_` prefix and upper case are accepted |
 | `respond()` | The same as `server.send(query)`, by the server that received it |
 | `id` | The id of the message |
